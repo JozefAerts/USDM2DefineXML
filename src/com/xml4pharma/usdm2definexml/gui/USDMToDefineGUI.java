@@ -1,11 +1,13 @@
 package com.xml4pharma.usdm2definexml.gui;
 
+import java.awt.Desktop;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
+import java.io.IOException;
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -35,6 +37,7 @@ public class USDMToDefineGUI implements ActionListener {
 	private JButton browseUSDMFileButton;
 	private JButton browseDefineXMLButton;
 	private JCheckBox generateHTMLCheckBox;
+	private JCheckBox showGeneratedHTMLCheckox;
 	private JCheckBox generateSDTMETLMappingScripts;
 	private String[] sdtmigVersions = {"3-4","3-3","3-2"};
 	private String[] cdiscCTVersions = {"2026-09-25","2026-03-27","2025-09-26","2025-03-28"};
@@ -73,6 +76,7 @@ public class USDMToDefineGUI implements ActionListener {
 		browseUSDMFileButton = new JButton("Browse ...");
 		browseDefineXMLButton = new JButton("Browse ...");
 		generateHTMLCheckBox= new JCheckBox("Also generate a define.html");
+		showGeneratedHTMLCheckox = new JCheckBox("Show the generated HTML View in browser");
 		generateSDTMETLMappingScripts = new JCheckBox("Add SDTM-ETL mapping scripts to the define.xml");
 		generateSDTMETLMappingScripts.setEnabled(false);
 		generateSDTMETLMappingScripts.setToolTipText("TO COME!");
@@ -98,7 +102,12 @@ public class USDMToDefineGUI implements ActionListener {
 		gbc.gridx++;
 		mainPanel.add(browseDefineXMLButton, gbc);
 		gbc.gridx = 0; gbc.gridy++;  // next row
-		mainPanel.add(generateHTMLCheckBox, gbc);
+		gbc.gridwidth = 2;
+		JPanel htmlPanel = new JPanel();
+		htmlPanel.add(generateHTMLCheckBox);
+		htmlPanel.add(showGeneratedHTMLCheckox);
+		//mainPanel.add(generateHTMLCheckBox, gbc);
+		mainPanel.add(htmlPanel, gbc);
 		gbc.gridx = 0; gbc.gridy++;  // next row
 		mainPanel.add(generateSDTMETLMappingScripts, gbc);
 		// SDTM-IG Version and CDISC-CT Version in a separate panel
@@ -110,6 +119,7 @@ public class USDMToDefineGUI implements ActionListener {
 		gbc.gridx = 0; gbc.gridy++;
 		mainPanel.add(standardVersionsPanel, gbc);
 		// action listener
+		generateHTMLCheckBox.addActionListener(this);
 		browseUSDMFileButton.addActionListener(this);
 		browseDefineXMLButton.addActionListener(this);
 		startButton.addActionListener(this);
@@ -126,6 +136,8 @@ public class USDMToDefineGUI implements ActionListener {
 		// center "start" button
 		gbc.gridx = 0; gbc.gridy++; gbc.gridwidth = 2;
 		mainPanel.add(startButton, gbc);
+		// initial settings for checkboxes
+		showGeneratedHTMLCheckox.setEnabled(false);
 		
 		// add it to a JFrame
 		frame = new JFrame();
@@ -140,6 +152,10 @@ public class USDMToDefineGUI implements ActionListener {
 	@Override
 	public void actionPerformed(ActionEvent e) {
 		// System.out.println("e = " + e.getSource());
+		if(e.getSource() == generateHTMLCheckBox) {
+			showGeneratedHTMLCheckox.setSelected(false);
+			showGeneratedHTMLCheckox.setEnabled(generateHTMLCheckBox.isSelected());
+		}
 		if(e.getSource() == browseUSDMFileButton) {
 			//System.out.println("browsing for USDM file");
 			JFileChooser chooser;
@@ -184,17 +200,27 @@ public class USDMToDefineGUI implements ActionListener {
 					return;  // do nothing
 				}
 			}
-			if(usdmFile == null) {
+			logger.debug("usdmFile = " + usdmFile);
+			if(usdmFile == null || usdmFileTextField.getText().trim().length() == 0) {
 				String message = "No USDM json file has been provided!";
 				JOptionPane.showMessageDialog(new JFrame(), message, "Warning", JOptionPane.WARNING_MESSAGE);
 				return;  // do nothing
-			} else if(defineXMLFile == null) {
+			} else if(usdmFile.exists() == false) {
+				String message = "USDM json does not exist!";
+				JOptionPane.showMessageDialog(new JFrame(), message, "Warning", JOptionPane.WARNING_MESSAGE);
+				return;  // do nothing
+			} else if(defineXMLFile == null || defineXMLTextField.getText().trim().length() == 0) {
 				String message = "<html>No define.xml file location has been provided.<br/>"
 						+ "A define.xml file with the same name, extended with '_define.xml',<br/>"
 						+ "will be generated in the same folder as the USDM input file." 
 						+ "</html>";
 				JOptionPane.showMessageDialog(new JFrame(), message, "Warning", JOptionPane.WARNING_MESSAGE);
 				// we will continue anyway
+				String inputDirectory = usdmFile.getParent();
+				String inputUsdmFileName = usdmFile.getName();
+				String alternativeDefineFileName = inputDirectory + File.separator + inputUsdmFileName.replace(".json", "_define.xml");
+				defineXMLFile = new File(alternativeDefineFileName);
+				logger.info("As no path for a define.xml has been generated, it will be generated as = " + alternativeDefineFileName);
 			}
 			// standard versions
 			props.setSdtmigVersion((String) sdtmigVersionComboBox.getSelectedItem());
@@ -219,6 +245,14 @@ public class USDMToDefineGUI implements ActionListener {
 					// TODO Auto-generated catch block
 					e1.printStackTrace();
 				}
+		        // 2026-12-10: show the HTML in browser
+		        if(showGeneratedHTMLCheckox.isSelected()) {
+		        	try {
+						Desktop.getDesktop().browse(htmlFile.toURI());
+					} catch (IOException e1) {
+						logger.warn("define.html cannot be displayed in default browser!");
+					}
+		        }
 			}
 			
 		}
