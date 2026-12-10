@@ -1,0 +1,4 @@
+# you can change loglevel to DEBUG for debugging
+loglevel=INFO
+# put your own CDISC-Library API key here below
+apikey=abcdefg123456789
